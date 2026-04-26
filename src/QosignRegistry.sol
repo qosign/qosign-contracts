@@ -269,8 +269,10 @@ contract QosignRegistry is
      */
     function registerPackage(
         string calldata name,
-        bytes calldata identityScript
-    ) external whenNotPaused nonReentrant returns (bytes32 packageId) {
+        bytes calldata identityScript,
+        address owner
+    ) external onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant returns (bytes32 packageId) {
+        if (owner == address(0)) revert ZeroAddress();
         if (bytes(name).length == 0 || bytes(name).length > MAX_PACKAGE_NAME_LENGTH) {
             revert InvalidPackageNameLength(bytes(name).length);
         }
@@ -281,7 +283,7 @@ contract QosignRegistry is
             revert IdentityScriptTooLarge(identityScript.length, MAX_IDENTITY_SCRIPT_SIZE);
         }
 
-        packageId = keccak256(abi.encodePacked(name, msg.sender, block.timestamp));
+        packageId = keccak256(abi.encodePacked(name, owner, block.timestamp));
 
         if (packages[packageId].active) {
             revert PackageAlreadyExists(packageId);
@@ -291,7 +293,7 @@ contract QosignRegistry is
         Package storage pkg = packages[packageId];
         pkg.packageId = packageId;
         pkg.name = name;
-        pkg.owner = msg.sender;
+        pkg.owner = owner;
         pkg.createdAt = uint64(block.timestamp);
         pkg.active = true;
         pkg.identityScriptCount = 1;
@@ -306,7 +308,7 @@ contract QosignRegistry is
 
         totalPackages++;
 
-        emit PackageRegistered(packageId, name, msg.sender, scriptHash, uint64(block.timestamp));
+        emit PackageRegistered(packageId, name, owner, scriptHash, uint64(block.timestamp));
         emit IdentityScriptUpdated(packageId, 1, scriptHash, uint64(block.timestamp));
     }
 
